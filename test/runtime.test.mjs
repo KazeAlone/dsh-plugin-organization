@@ -91,3 +91,26 @@ test('oversized context is rejected before starting a child', async () => {
   await assert.rejects(new DshRuntime(host, () => parent, { maxContextBytes: 10 }).execute(request()), { code: 'CONTEXT_LIMIT' })
   assert.equal(host.spec, undefined)
 })
+
+test('0.2.2-rc.5 resolves the named provider and sends a flat activation exactly once', async () => {
+  const calls = []
+  const original = backend()
+  const host = {
+    getProvider: name => name === 'spawn' ? {} : undefined,
+    startActivation(spec) { calls.push(spec); return original.startActivation(spec) },
+  }
+  const adapter = new DshRuntime(host, () => parent)
+  const req = request({ role: { name: 'Artist', runtime: { provider: 'spawn', agentPreset: 'artist', agentOptions: { model: 'test' } } } })
+  await adapter.execute(req)
+  const [spec] = calls
+  assert.equal(spec.parent, parent)
+  assert.equal(spec.cwd, req.run.workspace)
+  assert.equal(spec.signal, req.signal)
+  assert.match(spec.prompt[0].text, /Artist/)
+  assert.equal(spec.agentPreset, 'artist')
+  assert.equal(spec.agentOptions.model, 'test')
+  assert.equal(spec.delivery, 'caller')
+  assert.equal('request' in spec, false)
+  await assert.rejects(adapter.execute(request({ role: { name: 'External', runtime: { provider: 'missing' } } })), { code: 'PROVIDER_UNAVAILABLE' })
+  assert.equal(calls.length, 1)
+})

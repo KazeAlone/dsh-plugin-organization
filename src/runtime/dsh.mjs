@@ -3,8 +3,8 @@ import { demand, OrganizationError, parseOutput } from '../model.mjs'
 /** Capability-specific fields are opt-in; never silently substitute another provider. */
 export class DshRuntime {
   constructor(subagents, resolveParent, { maxContextBytes = 2_000_000 } = {}) {
-    demand(subagents && typeof subagents.startActivation === 'function' && typeof subagents.list === 'function',
-      'INCOMPATIBLE_HOST', 'DSH must provide subagents.list() and startActivation()')
+    demand(subagents && typeof subagents.startActivation === 'function' && (typeof subagents.getProvider === 'function' || typeof subagents.list === 'function'),
+      'INCOMPATIBLE_HOST', 'DSH must provide subagent lookup and startActivation()')
     demand(Number.isSafeInteger(maxContextBytes) && maxContextBytes > 0, 'INVALID_CONFIG', 'maxContextBytes must be a positive integer')
     this.subagents = subagents; this.resolveParent = resolveParent; this.maxContextBytes = maxContextBytes
   }
@@ -13,8 +13,11 @@ export class DshRuntime {
     signal.throwIfAborted()
     const parent = this.resolveParent(run.ownerSession)
     demand(parent, 'PARENT_UNAVAILABLE', 'The owning DSH session must be loaded before continuing')
-    const providers = this.subagents.list()
-    demand(providers.includes(role.runtime.provider), 'PROVIDER_UNAVAILABLE', `Missing provider ${role.runtime.provider}`)
+    // rc.5 of 0.2.2 removed list() when it flattened activation requests.
+    const legacy = typeof this.subagents.list === 'function'
+    const available = legacy ? this.subagents.list().includes(role.runtime.provider)
+      : this.subagents.getProvider(role.runtime.provider)
+    demand(available, 'PROVIDER_UNAVAILABLE', `Missing provider ${role.runtime.provider}`)
     const context = { requirement: run.requirement, inputs, artifacts, feedback, attemptId }
     demand(Buffer.byteLength(JSON.stringify(context)) <= this.maxContextBytes, 'CONTEXT_LIMIT', 'Task context exceeds maxContextBytes; reduce artifact size or split the workflow')
     const instructions = [
@@ -33,13 +36,14 @@ export class DshRuntime {
     // Abort listeners must not throw; final cleanup below owns uncertainty reporting.
     const stop = () => { if (activation) void Promise.resolve().then(() => activation.dispose()).catch(() => {}) }
     try {
+      const request = {
+        parent, cwd: run.workspace, prompt: [{ type: 'text', text: instructions }], signal,
+        ...(role.runtime.agentPreset ? { agentPreset: role.runtime.agentPreset } : {}),
+        ...(role.runtime.agentOptions ? { agentOptions: role.runtime.agentOptions } : {}),
+      }
       activation = await this.subagents.startActivation({
+        ...(legacy ? { request } : request),
         provider: role.runtime.provider, label: `${run.definition.id}/${node.id}`,
-        request: {
-          parent, cwd: run.workspace, prompt: [{ type: 'text', text: instructions }], signal,
-          ...(role.runtime.agentPreset ? { agentPreset: role.runtime.agentPreset } : {}),
-          ...(role.runtime.agentOptions ? { agentOptions: role.runtime.agentOptions } : {}),
-        },
         signal, delivery: 'caller',
       })
       signal.addEventListener('abort', stop, { once: true })

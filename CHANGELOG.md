@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Support DSH 0.2.2-rc.5 named provider lookup and top-level activation arguments, while retaining the 0.2.1-rc.5 request shape.
+
 ## 0.3.0
 
 - Add a pixel-art guild roster with six character portraits, recruitment, editable responsibilities and reporting lines.
