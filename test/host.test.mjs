@@ -43,7 +43,7 @@ test('packaged host registers usable tools, drives the adapter and unwinds effec
   const service = new OrganizationService(ctx, { database: join(dir, 'organization.db'), definitionFile, pollMs: 100 })
   try {
     assert.equal(ctx.services.get('organization'), service)
-    assert.equal(descriptors.length, 7)
+    assert.equal(descriptors.length, 9)
     assert.throws(() => service.uiOverview(''), { code: 'organization/error', isDSHRemoteError: true, details: { code: 'UNAUTHORIZED' } })
     // The actual Gateway derives a per-request receiver; the construction Context remains unauthenticated.
     const ownerReceiver = Object.create(service)

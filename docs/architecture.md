@@ -2,7 +2,7 @@
 
 ## Scope
 
-The plugin implements an executable organization kernel and, since 0.2.0, a DSH browser workbench. The workbench views and controls actual persisted runs. Organization/workflow definitions remain read-only; a future editor must produce the same validated definition used by the scheduler.
+The plugin implements an executable organization kernel and, since 0.2.0, a DSH browser workbench. The workbench views and controls actual persisted runs. The guild edits the active roster through owner-only RPC. SQLite stores a versioned definition per base configuration digest; run creation freezes its own snapshot. Direct assignments use the same engine with an optional handoff and a digest-bound human approval.
 
 The implementation is original. Research references: [TeamFlow 89aec4b](https://github.com/MichaelShii/dsh-plugin-teamflow/tree/89aec4b094d0450b37c54d65f5dea469e0c01f02) and [DSH ce7073d](https://github.com/deepseek-ai/deepseek-harness/tree/ce7073d51254c26cd63b22a60835b8f948deb447). No TeamFlow source was copied.
 
@@ -68,7 +68,7 @@ This release does not implement cold child continuation. A retry is a fresh acti
 
 ## Browser workbench
 
-`src/descriptors.mjs` is shared between the Host registry and browser mount. Only the seven `ui*` methods are exported. Wire string codecs validate argument types; business methods validate run/session association and operation preconditions. Host business failures are converted to RemoteError so browser errors retain useful diagnostics.
+`src/descriptors.mjs` is shared between the Host registry and browser mount. Only the nine `ui*` methods are exported. Wire string codecs validate argument types; business methods validate run/session association and operation preconditions. Host business failures are converted to RemoteError so browser errors retain useful diagnostics.
 
 Every UI endpoint requires `ctx.invocation.peer.principal.kind === 'owner'`. A missing principal fails closed, even for read calls. Session ids alone never establish authority. Non-owner shared callers cannot inspect or mutate organizations. The human approval actor is derived from the owner-only browser channel; no wire parameter can specify an actor. Model tools keep their separate exact-live-Agent ownership rules and cannot invoke human approval.
 

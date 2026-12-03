@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Add a pixel-art guild roster with six character portraits, recruitment, editable responsibilities and reporting lines.
+- Persist roster revisions in SQLite and keep existing runs bound to their original definitions.
+- Assign work from a character card, optionally hand it to another member, and review the exact output in the existing run workbench.
+
+
 ## 0.2.1
 
 - Fix the browser workbench incorrectly rejecting authenticated Host owners. Read invocation identity from each Gateway-derived method receiver instead of a constructor-captured root Context.

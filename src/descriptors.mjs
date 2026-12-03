@@ -13,6 +13,7 @@ const string = name => ({ name, wire: name, source: 'json', codec: {
 } })
 
 const methods = {
+  uiSaveRole: ['version', 'profile'], uiAssign: ['sessionId', 'roleId', 'nextId', 'requirement'],
   uiOverview: ['sessionId'], uiSnapshot: ['runId', 'sessionId'],
   uiStart: ['sessionId', 'requirement'], uiCancel: ['runId', 'sessionId'],
   uiResume: ['runId', 'sessionId'], uiRetry: ['runId', 'sessionId', 'nodeId', 'reason'],

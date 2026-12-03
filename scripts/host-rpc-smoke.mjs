@@ -51,6 +51,11 @@ try {
   assert.equal(overview.ok, true, JSON.stringify(overview.error))
   assert.equal(overview.value.definition.roles.length, 10)
   assert.ok(Array.isArray(overview.value.runs))
+  const saved = await rpc('uiSaveRole', { version: String(overview.value.definition.version),
+    profile: JSON.stringify({ name: 'Pixel artist', manager: 'chief', avatar: 2, duty: 'Draw characters' }) })
+  assert.equal(saved.ok, true, JSON.stringify(saved.error))
+  const reloaded = await rpc('uiOverview', { sessionId: '' })
+  assert.ok(reloaded.value.definition.roles.some(role => role.id === saved.value.id && role.reportsTo === 'chief'))
   const start = await rpc('uiStart', { sessionId: 'missing-session', requirement: 'No model invocation' })
   assert.equal(start.ok, false)
   assert.equal(start.error.details.code, 'SESSION_UNAVAILABLE', 'Owner identity must survive the asynchronous start path')

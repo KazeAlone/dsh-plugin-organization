@@ -72,6 +72,8 @@ export default class OrganizationService extends TypertRemoteService {
 
   // Gateway derives a receiver Context for each call. Read identity here, never in constructor closures.
   uiOverview(sessionId) { return this.remoteCall(() => this.ui.overview(sessionId, this.ctx.invocation)) }
+  uiSaveRole(version, profile) { return this.remoteCall(() => this.ui.saveRole(version, profile, this.ctx.invocation)) }
+  uiAssign(sessionId, roleId, nextId, requirement) { return this.remoteCall(() => this.ui.assign(sessionId, roleId, nextId, requirement, this.ctx.invocation)) }
   uiSnapshot(runId, sessionId) { return this.remoteCall(() => this.ui.snapshot(runId, sessionId, this.ctx.invocation)) }
   uiStart(sessionId, requirement) { return this.remoteCall(() => this.ui.start(sessionId, requirement, this.ctx.invocation)) }
   uiCancel(runId, sessionId) { return this.remoteCall(() => this.ui.cancel(runId, sessionId, this.ctx.invocation)) }

@@ -25,7 +25,7 @@ function setup(t, definition = threeProvinces(), runtime = { async execute() { r
 
 test('every browser endpoint rejects missing or non-owner principals', t => {
   const { ui, setInvocation } = setup(t)
-  const calls = [() => ui.overview(''), () => ui.snapshot('run', 'owner'), () => ui.start('owner', 'task'),
+  const calls = [() => ui.saveRole('1', '{}'), () => ui.assign('owner', 'chief', '', 'work'), () => ui.overview(''), () => ui.snapshot('run', 'owner'), () => ui.start('owner', 'task'),
     () => ui.cancel('run', 'owner'), () => ui.resume('run', 'owner'),
     () => ui.retry('run', 'owner', 'node', 'reason'), () => ui.approve('run', 'owner', 'node', 'digest', 'reason')]
   for (const invocation of [undefined, { peer: { principal: { kind: 'guest' } } }]) {
@@ -97,7 +97,7 @@ test('recent events returns the chronological tail rather than the first page', 
 })
 
 test('descriptors contain only explicit UI endpoints and validate wire string inputs', () => {
-  assert.equal(ORGANIZATION_DESCRIPTORS.length, 7)
+  assert.equal(ORGANIZATION_DESCRIPTORS.length, 9)
   for (const descriptor of ORGANIZATION_DESCRIPTORS) {
     assert.equal(descriptor.service, 'organization')
     assert.equal(descriptor.invocation.kind, 'direct')
@@ -108,4 +108,21 @@ test('descriptors contain only explicit UI endpoints and validate wire string in
   }
   const approve = ORGANIZATION_DESCRIPTORS.find(item => item.method === 'uiApprove')
   assert.equal(approve.parameters.some(parameter => parameter.name === 'actor'), false)
+})
+
+test('roster edits reject stale writes and cycles, preserve frozen runs and apply to handoffs', async t => {
+  const { ui, engine, store } = setup(t)
+  const previous = engine.start(threeProvinces(), 'before', { ownerSession: 'owner', workspace: '/workspace' })
+  const profile = { name: 'Art', duty: 'Draw', avatar: 2, manager: 'chief' }
+  const { id } = ui.saveRole('1', JSON.stringify(profile))
+  assert.throws(() => ui.saveRole('1', JSON.stringify(profile)), { code: 'CONFLICT' })
+  assert.throws(() => ui.saveRole('2', JSON.stringify({ ...profile, id: 'chief', manager: id })), { code: 'INVALID_DEFINITION' })
+  assert.equal(ui.overview('').definition.version, 2)
+  assert.equal(store.get(previous.id).definition.roles.some(r => r.id === id), false)
+  const work = await ui.assign('owner', id, 'quality', 'Draw icons')
+  await engine.drain(work.id)
+  const snapshot = store.get(work.id)
+  assert.equal(snapshot.definition.nodes[0].role, id)
+  assert.equal(snapshot.tasks.handoff.status, 'succeeded')
+  assert.equal(snapshot.tasks.accept.status, 'waiting')
 })

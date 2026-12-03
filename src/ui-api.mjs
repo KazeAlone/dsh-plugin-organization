@@ -40,8 +40,34 @@ export class OrganizationUiApi {
         id: run.id, status: run.status, requirement: run.requirement.slice(0, 1000), ownerSession: run.ownerSession,
         workspace: run.workspace, createdAt: run.createdAt, updatedAt: run.updatedAt,
         done: Object.values(run.tasks).filter(task => task.status === 'succeeded').length,
+        roleStates: Object.fromEntries(run.definition.nodes.flatMap(node => {
+          const status = run.tasks[node.id]?.status
+          if (!['running', 'waiting', 'unknown', 'failed'].includes(status)) return []
+          if (node.kind === 'approval') return node.deps.map(id => [run.definition.nodes.find(upstream => upstream.id === id).role, status])
+          return [[node.role, status]]
+        })),
         total: Object.keys(run.tasks).length,
       })) }
+  }
+
+  saveRole(version, profile, invocation) {
+    this.owner(invocation)
+    return this.api.saveRole(version, JSON.parse(profile))
+  }
+
+  assign(sessionId, roleId, nextId, requirement, invocation) {
+    this.owner(invocation)
+    const agent = this.session(sessionId)
+    const definition = structuredClone(this.api.definition)
+    demand(definition.roles.some(role => role.id === roleId), 'INVALID_ROLE', 'Unknown assignee')
+    demand(!nextId || (nextId !== roleId && definition.roles.some(role => role.id === nextId)), 'INVALID_ROLE', 'Invalid handoff')
+    let operator = 'human-owner'
+    while (definition.roles.some(role => role.id === operator)) operator += '-'
+    definition.roles.push({ id: operator, name: 'Owner', runtime: { provider: 'human' } })
+    definition.nodes = [{ id: 'work', role: roleId, kind: 'agent', deps: [], resources: ['workspace'], instruction: 'Complete the assigned requirement and provide deliverables and evidence.' }]
+    if (nextId) definition.nodes.push({ id: 'handoff', role: nextId, kind: 'agent', deps: ['work'], resources: ['workspace'], instruction: 'Check the upstream deliverable against the requirement and report evidence and outstanding issues.' })
+    definition.nodes.push({ id: 'accept', role: operator, kind: 'approval', deps: [nextId ? 'handoff' : 'work'] })
+    return this.api.start(requirement, agent, undefined, definition)
   }
 
   snapshot(id, sessionId, invocation) {

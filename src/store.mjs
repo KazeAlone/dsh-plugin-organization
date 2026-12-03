@@ -13,6 +13,7 @@ export class SqliteStore {
     demand(version === 0 || version === 1, 'SCHEMA_VERSION', `Unsupported database version ${version}`)
     this.db.exec(`CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, revision INTEGER NOT NULL, snapshot TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS rosters (base TEXT PRIMARY KEY, definition TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS events_run ON events(run_id,seq);
       PRAGMA user_version=1;`)
   }

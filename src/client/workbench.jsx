@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { Guild } from './guild.jsx'
 import { unwrap, layersOf, roleLayers, displayTime, elapsed } from './model.mjs'
 
 export function OrganizationIcon({ size = 20 }) {
@@ -110,6 +111,7 @@ function NodeDetail({ node, role, task, run, t, locale, busy, command, onSelect,
 /** Shared global/session surface. Refreshes never overlap and stale responses are ignored. */
 export function Workbench({ remote, sessionId = '', t, locale = 'zh', uiWorkspace }) {
   const [data, setData] = useState({ overview: null, run: null, loading: true, error: null })
+  const [studio, setStudio] = useState(true)
   const [selectedId, setSelectedId] = useState(null)
   const [selection, setSelection] = useState(null)
   const [tab, setTab] = useState('organization')
@@ -152,7 +154,7 @@ export function Workbench({ remote, sessionId = '', t, locale = 'zh', uiWorkspac
     setBusy(method); setActionError(null)
     try {
       const result = unwrap(await remote[method](...args))
-      if (method === 'uiStart') { setSelectedId(result.id); setFormOpen(false); setRequirement(''); setTab('workflow') }
+      if (method === 'uiStart') { setStudio(false); setSelectedId(result.id); setFormOpen(false); setRequirement(''); setTab('workflow') }
       setConfirmCancel(false); setTick(value => value + 1)
     } catch (error) { setActionError(error.message) }
     finally { setBusy(null) }
@@ -183,7 +185,11 @@ export function Workbench({ remote, sessionId = '', t, locale = 'zh', uiWorkspac
         <button className="org-button org-button--primary" type="submit" disabled={Boolean(busy) || !requirement.trim() || !selectedSession?.available}>{t(busy === 'uiStart' ? 'starting' : 'start')}</button>
       </div></div>
     </form>}
-    {overview && <div className="org-layout">
+    {overview && <nav className="guild-switch"><button aria-pressed={studio} onClick={() => setStudio(true)}>{locale.startsWith('zh') ? '角色公会' : 'Agent guild'}</button><button aria-pressed={!studio} onClick={() => setStudio(false)}>{locale.startsWith('zh') ? '任务工作台' : 'Run workbench'}</button></nav>}
+    {overview && studio && <Guild overview={overview} remote={remote} locale={locale} sessionId={sessionId}
+      onRefresh={definition => { setData(old => ({ ...old, overview: { ...old.overview, definition } })); setTick(n => n + 1) }}
+      onRun={id => { setSelectedId(id); setStudio(false); setTab('workflow'); setTick(n => n + 1) }}/>}
+    {overview && !studio && <div className="org-layout">
       <aside className="org-history"><div className="org-section-label">{t('history')}<span>{overview.runs.length}</span></div>
         {!overview.runs.length && <div className="org-history-empty"><OrganizationIcon size={32}/><strong>{t('noRuns')}</strong><p>{t('noRunsHint')}</p></div>}
         {overview.runs.map(item => <button key={item.id} type="button" disabled={Boolean(busy)} className={`org-run-card ${item.id === selectedId ? 'is-selected' : ''}`}
